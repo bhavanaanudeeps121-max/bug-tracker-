@@ -16,5 +16,5 @@ While learning to code I kept re-debugging errors I'd already solved before, bec
 - Deployed: Render (backend) + Netlify (frontend)
 
 ## Live Deployment
-**Frontend:** [add your Netlify URL here]
-**Backend:** [add your Render URL here]
+**Frontend:** https://admirable-alpaca-649393.netlify.app
+**Backend:** https://bug-tracker-backend-apks.onrender.com
