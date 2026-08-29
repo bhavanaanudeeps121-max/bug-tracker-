@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bug Log</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #171a23;
+    --border: #2a2e3a;
+    --text: #e6e8ef;
+    --muted: #8b91a3;
+    --accent: #6c8cff;
+    --danger: #ff6b6b;
+    --success: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  p.subtitle { color: var(--muted); margin-top: 0; margin-bottom: 1.5rem; font-size: 0.9rem; }
+
+  form {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+  label { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.25rem; display: block; }
+  input, textarea {
+    width: 100%;
+    padding: 0.6rem 0.7rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #0d0f15;
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  textarea { resize: vertical; min-height: 60px; font-family: inherit; }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    padding: 0.6rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { opacity: 0.9; }
+  .row { display: flex; gap: 0.75rem; }
+  .row > div { flex: 1; }
+
+  .bug-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+  }
+  .bug-title { font-weight: 600; margin: 0 0 0.25rem; }
+  .bug-meta { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.5rem; }
+  .bug-field { font-size: 0.85rem; margin-bottom: 0.25rem; }
+  .bug-field strong { color: var(--muted); font-weight: 500; }
+  .bug-actions { margin-top: 0.75rem; display: flex; gap: 0.5rem; }
+  .btn-edit { background: #2a2e3a; color: var(--text); }
+  .btn-delete { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+
+  #status { font-size: 0.85rem; margin-bottom: 1rem; }
+  #status.loading { color: var(--muted); }
+  #status.error { color: var(--danger); }
+  .empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 2rem 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🐛 Bug Log</h1>
+  <p class="subtitle">Every bug I've hit while learning, so I stop re-debugging the same thing twice.</p>
+
+  <form id="bug-form">
+    <input type="hidden" id="edit-id" />
+    <div>
+      <label for="title">Bug title</label>
+      <input type="text" id="title" placeholder="e.g. CORS error on fetch" required />
+    </div>
+    <div class="row">
+      <div>
+        <label for="language">Language / tech</label>
+        <input type="text" id="language" placeholder="e.g. JavaScript" />
+      </div>
+      <div>
+        <label for="date_logged">Date</label>
+        <input type="date" id="date_logged" required />
+      </div>
+    </div>
+    <div>
+      <label for="error_message">Error message</label>
+      <textarea id="error_message" placeholder="Paste the actual error text"></textarea>
+    </div>
+    <div>
+      <label for="solution">Solution</label>
+      <textarea id="solution" placeholder="How did you fix it?"></textarea>
+    </div>
+    <button type="submit" class="btn-primary" id="submit-btn">Log Bug</button>
+  </form>
+
+  <div id="status"></div>
+  <div id="bug-list"></div>
+</div>
+
+<script>
+  const BACKEND_URL = 'http://localhost:3000'; // TODO: change to your Render URL before deploying
+
+  const form = document.getElementById('bug-form');
+  const editIdField = document.getElementById('edit-id');
+  const submitBtn = document.getElementById('submit-btn');
+  const statusEl = document.getElementById('status');
+  const listEl = document.getElementById('bug-list');
+
+  function setStatus(text, type) {
+    statusEl.textContent = text || '';
+    statusEl.className = type || '';
+  }
+
+  async function loadBugs() {
+    setStatus('Loading bugs...', 'loading');
+    try {
+      const res = await fetch(`${BACKEND_URL}/bugs`);
+      if (!res.ok) throw new Error('Failed to load bugs');
+      const bugs = await res.json();
+      renderBugs(bugs);
+      setStatus('');
+    } catch (err) {
+      setStatus('Could not reach the server. Is the backend running?', 'error');
+      listEl.innerHTML = '';
+    }
+  }
+
+  function renderBugs(bugs) {
+    if (bugs.length === 0) {
+      listEl.innerHTML = '<div class="empty">No bugs logged yet. Add your first one above.</div>';
+      return;
+    }
+    listEl.innerHTML = bugs.map(bug => `
+      <div class="bug-card">
+        <div class="bug-title">${escapeHtml(bug.title)}</div>
+        <div class="bug-meta">${escapeHtml(bug.language || 'Unspecified')} · ${escapeHtml(bug.date_logged)}</div>
+        ${bug.error_message ? `<div class="bug-field"><strong>Error:</strong> ${escapeHtml(bug.error_message)}</div>` : ''}
+        ${bug.solution ? `<div class="bug-field"><strong>Fix:</strong> ${escapeHtml(bug.solution)}</div>` : ''}
+        <div class="bug-actions">
+          <button class="btn-edit" onclick="editBug(${bug.id})">Edit</button>
+          <button class="btn-delete" onclick="deleteBug(${bug.id})">Delete</button>
+        </div>
+      </div>
+    `).join('');
+    window._bugs = bugs;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  window.editBug = function(id) {
+    const bug = window._bugs.find(b => b.id === id);
+    if (!bug) return;
+    editIdField.value = bug.id;
+    document.getElementById('title').value = bug.title;
+    document.getElementById('language').value = bug.language;
+    document.getElementById('date_logged').value = bug.date_logged;
+    document.getElementById('error_message').value = bug.error_message;
+    document.getElementById('solution').value = bug.solution;
+    submitBtn.textContent = 'Update Bug';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  window.deleteBug = async function(id) {
+    if (!confirm('Delete this bug entry?')) return;
+    setStatus('Deleting...', 'loading');
+    try {
+      const res = await fetch(`${BACKEND_URL}/bugs/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Delete failed');
+      await loadBugs();
+    } catch (err) {
+      setStatus('Failed to delete. Try again.', 'error');
+    }
+  };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = editIdField.value;
+    const payload = {
+      title: document.getElementById('title').value.trim(),
+      language: document.getElementById('language').value.trim(),
+      date_logged: document.getElementById('date_logged').value,
+      error_message: document.getElementById('error_message').value.trim(),
+      solution: document.getElementById('solution').value.trim(),
+    };
+
+    if (!payload.title || !payload.date_logged) {
+      setStatus('Title and date are required.', 'error');
+      return;
+    }
+
+    setStatus(id ? 'Updating...' : 'Saving...', 'loading');
+    try {
+      const url = id ? `${BACKEND_URL}/bugs/${id}` : `${BACKEND_URL}/bugs`;
+      const method = id ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      form.reset();
+      editIdField.value = '';
+      submitBtn.textContent = 'Log Bug';
+      await loadBugs();
+    } catch (err) {
+      setStatus('Failed to save. Check the backend and try again.', 'error');
+    }
+  });
+
+  loadBugs();
+</script>
+</body>
+</html>
